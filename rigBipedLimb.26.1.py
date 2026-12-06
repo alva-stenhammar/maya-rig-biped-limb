@@ -5,8 +5,8 @@ Created by Alva Stenhammar
 Automatically rig limbs. Only works limbs with three joints (basically biped rigs).
 
 TO ADD:
-- add option to add fk clavicle control OR advanced ik clavicle setup
-- add switch between advanced clavicle and fk clavicle
+- add controls to controls set
+- right ik foot roll control is still broken on bank ???
 
 """
 
@@ -19,33 +19,28 @@ import functools
 
 # VARIABLES
 
-globalScale = 1.0
-controlSize = 1.0
-limbStretch = True
-
-rigHand = True
-clavicleControl = True
-
-rigFoot = True
-reverseFoot = True
-
-rootJoint = ""
-limbSide = ""
-limbType = ""
-limb = ""
-
-rigGroup = ""
-controlGroup = ""
-wsLocator = ""
-
-IKFKswitch = ""
-IKFKgroup = ""
-limbControlGroup = ""
-handControlGroup = ""
-footControlGroup = ""
-
-FKcontrols = []
-IKcontrols = []
+# globalScale: float,
+# controlSize: float,
+# limbStretch: bool,
+# rigHand: bool,
+# clavicleControl: bool,
+# rigFoot: bool,
+# reverseFoot: bool,
+# rootJoint: str,
+# limbSide: str,
+# limbType: str,
+# limb: str,
+# rigGroup: str,
+# controlGroup: str,
+# wsLocator: str,
+# IKFKswitch: str,
+# IKFKgroup: str,
+# limbControlGroup: str,
+# handControlGroup: str,
+# footControlGroup: str,
+# FKcontrols: list[str],
+# IKcontrols: list[str],
+# jointChain: list[str]
 
 
 
@@ -275,12 +270,11 @@ def transferTransformsToOPM(node: str):
     # reset transform values
     for attribute in transformList:
         value = 1 if attribute == ".scale" else 0
-        for axis in ["X", "Y", "Z"]:
-            cmds.setAttr(node + attribute + axis, value)
+        for axis in ["X", "Y", "Z"]: cmds.setAttr(node + attribute + axis, value)
 
 
 
-def calculatePVposition(jointChain: list[str]) -> list[float]:
+def calculatePVposition(globalScale: float, jointChain: list[str]) -> list[float]:
     """ Calculate pole vector position based on joint chain.
     
     Return position as [x, y, z]. """
@@ -312,53 +306,71 @@ def isParentOf(parent: str,
 
     childParent = cmds.listRelatives(child, parent=True)
 
-    if childParent == None:
-        return False
-    elif childParent[0] == parent:
-        return True
-    else:
-        return False
+    if childParent == None: return False
+    elif childParent[0] == parent: return True
+    else: return False
 
 
 
-def setDrawingOverrides(object: str, colour: str = ""):
+def setDrawingOverrides(object: str, colour: str):
     """ Set drawing overrides for a specific object.
     
     Colours:
-    - blank = based on position
-    - pink """
+    - Red
+    - Orange
+    - Yellow
+    - Green
+    - Cyan
+    - Blue
+    - Purple
+    - Pink
+    - White """
 
     cmds.setAttr(f"{object}.overrideEnabled", True)
 
-    if colour == "":
+    if colour == "red":
         cmds.setAttr(f"{object}.overrideRGBColors", True)
+        cmds.setAttr(f"{object}.overrideColorR", 1)
+        cmds.setAttr(f"{object}.overrideColorG", 0.2)
+        cmds.setAttr(f"{object}.overrideColorB", 0.1)
 
-        if limbSide == "L":
-            cmds.setAttr(f"{object}.overrideColorR", 1)
-            cmds.setAttr(f"{object}.overrideColorG", 0.15)
-            cmds.setAttr(f"{object}.overrideColorB", 0)
-        else:
-            cmds.setAttr(f"{object}.overrideColorR", 0.1)
-            cmds.setAttr(f"{object}.overrideColorG", 0.4)
-            cmds.setAttr(f"{object}.overrideColorB", 1)
-
-    elif colour == "pink":
+    elif colour == "orange":
         cmds.setAttr(f"{object}.overrideRGBColors", False)
-        cmds.setAttr(f"{object}.overrideColor", 31)
+        cmds.setAttr(f"{object}.overrideColor", 24)
+
+    elif colour == "yellow":
+        cmds.setAttr(f"{object}.overrideRGBColors", False)
+        cmds.setAttr(f"{object}.overrideColor", 25)
+
+    elif colour == "green":
+        cmds.setAttr(f"{object}.overrideRGBColors", False)
+        cmds.setAttr(f"{object}.overrideColor", 26)
+
+    elif colour == "cyan":
+        cmds.setAttr(f"{object}.overrideRGBColors", False)
+        cmds.setAttr(f"{object}.overrideColor", 28)
+
+    elif colour == "blue":
+        cmds.setAttr(f"{object}.overrideRGBColors", False)
+        cmds.setAttr(f"{object}.overrideColor", 29)
 
     elif colour == "purple":
         cmds.setAttr(f"{object}.overrideRGBColors", False)
         cmds.setAttr(f"{object}.overrideColor", 30)
 
-    elif colour == "yellow":
+    elif colour == "pink":
+        cmds.setAttr(f"{object}.overrideRGBColors", False)
+        cmds.setAttr(f"{object}.overrideColor", 31)
+
+    elif colour == "white":
         cmds.setAttr(f"{object}.overrideRGBColors", True)
         cmds.setAttr(f"{object}.overrideColorR", 1)
         cmds.setAttr(f"{object}.overrideColorG", 1)
-        cmds.setAttr(f"{object}.overrideColorB", 0.4)
+        cmds.setAttr(f"{object}.overrideColorB", 0.6)
 
 
 
-def getFingers() -> list[list[str]]:
+def getFingers(rootJoint: str) -> list[list[str]]:
     """ Create lists of the finger joints. """
 
     fingerList = []
@@ -366,9 +378,7 @@ def getFingers() -> list[list[str]]:
 
     while len(fingers) != 5:
         fingers = cmds.listRelatives(fingers, children=True, type="joint")
-
-        if fingers == None:
-            break
+        if fingers == None: break
 
     for finger in fingers:
         fingerJoints = cmds.listRelatives(finger, allDescendents=True, type="joint")
@@ -381,7 +391,7 @@ def getFingers() -> list[list[str]]:
 
 
 
-def getToes() -> list[list[str]]:
+def getToes(rootJoint: str) -> list[list[str]]:
     """ Create lists of the toe joints. """
 
     toeList = []
@@ -389,9 +399,7 @@ def getToes() -> list[list[str]]:
 
     while len(toes) != 5:
         toes = cmds.listRelatives(toes, children=True, type="joint")
-
-        if toes == None:
-            break
+        if toes == None: break
 
     for toe in toes:
         toeJoints = cmds.listRelatives(toe, allDescendents=True, type="joint")
@@ -407,26 +415,17 @@ def getToes() -> list[list[str]]:
 def _______________CREATE_______________(): pass
 
 
-def createHierarchy():
+def createHierarchy(rigHand: bool,
+                    rigFoot: bool,
+                    limbType: str,
+                    rigGroup: str,
+                    controlGroup: str,
+                    wsLocator: str,
+                    IKFKgroup: str,
+                    limbControlGroup: str,
+                    handControlGroup: str,
+                    footControlGroup: str):
     """ Create hierarchy with groups. """
-
-    global rigGroup
-    global controlGroup
-    global IKFKgroup
-    global limbControlGroup
-    global handControlGroup
-    global footControlGroup
-    global wsLocator
-
-    rigGroup = "RIG_DO_NOT_TOUCH"
-    controlGroup = "controls"
-    wsLocator = "worldSpace_LOC"
-
-    IKFKgroup = f"{limb}_IKFK"
-    limbControlGroup = f"{limb}_controls"
-    handControlGroup = f"{limbSide}_hand_controls"
-    footControlGroup = f"{limbSide}_foot_controls"
-    
 
     # create groups if they don't already exist and parent them correctly
     if not cmds.objExists(rigGroup):
@@ -475,11 +474,6 @@ def createControl(name: str,
     - plus
     - star
     - handle """
-
-    global FKcontrols
-    global IKcontrols
-    global footFKcontrols
-    global footIKcontrols
 
     if shape == "circle":
         control = cmds.circle(name=name, normal=(0, 1, 0))[0]
@@ -557,8 +551,7 @@ def createControl(name: str,
         count = 0
 
         for i in range(16):
-            if count % 2 == 0:
-                cmds.select(f"{control}.cv[{str(i)}]", add=True)
+            if count % 2 == 0: cmds.select(f"{control}.cv[{str(i)}]", add=True)
             count += 1
         
         cmds.scale(0.7, 0.7, 0.7)
@@ -612,37 +605,34 @@ def createControl(name: str,
     group = cmds.group(empty=True, name=control.replace("CTRL", "GRP"))
     cmds.parent(control, group)
 
-    # add to FK or IK control group
-    if control.find("FK") != -1:
-        FKcontrols.append(control)
-
-    if control.find("IK") != -1 or control.find("PV") != -1:
-        IKcontrols.append(control)
-
     cmds.select(clear=True)
 
     return (control, group)
 
 
 
-def createProxyAttributes(attributes: list[str]) -> str:
-    """ Create proxy attributes and add them to relevant controls. """
+def createProxyAttributes(attributes: list[str],
+                          objects: list[str]) -> str:
+    """ Create proxy attributes and add them to relevant objects. """
 
     # add proxy attributes to all controls in control list
-    for control in FKcontrols + IKcontrols:
+    for object in objects:
         for attribute in attributes:
-            cmds.select(control)
-            cmds.addAttr(longName=attribute, proxy=f"{IKFKswitch}.{attribute}")
-            cmds.setAttr(f"{control}.{attribute}", keyable=True)
+            attributeName = attribute.split(".")[1]
+            cmds.select(object)
+            cmds.addAttr(longName=attributeName, proxy=attribute)
+            cmds.setAttr(f"{object}.{attributeName}", keyable=True)
             cmds.select(clear=True)
     
 
 
-
-def createIKFKvisibility():
+def createIKFKvisibility(reverseFoot: bool,
+                         limbType: str,
+                         limb: str,
+                         IKFKswitch: str,
+                         FKcontrols: list[str],
+                         IKcontrols: list[str]):
     """ Connect the visibility attribute of all the controls to the IK/FK switch. """
-    global FKcontrols
-    global IKcontrols
 
     # create reverse node
     reverse = cmds.shadingNode("reverse", asUtility=True, name=f"{limb}_IKFK_visibility_reverse")
@@ -663,19 +653,23 @@ def createIKFKvisibility():
         if limbType == "leg" and reverseFoot and control.find("toe") != -1:
             cmds.connectAttr(f"{footReverse}.outputX", f"{control.replace("CTRL", "GRP")}.visibility")
         else:
-            cmds.connectAttr(f"{reverse}.outputX", f"{control.replace("CTRL", "GRP")}.visibility")
-
-    # clear controls lists to prevent error when undoing and redoing script
-    FKcontrols.clear()
-    IKcontrols.clear()
-    
+            if control.find("ARROW") != -1:
+                # connect PV arrow group
+                cmds.connectAttr(f"{reverse}.outputX", f"{control.replace("ARROW", "ARROW_GRP")}.visibility")
+            else:
+                cmds.connectAttr(f"{reverse}.outputX", f"{control.replace("CTRL", "GRP")}.visibility")  
 
 
 
 def _______________CREATE_LIMB_______________(): pass
 
 
-def createLimbFK(jointChain: list[str]):
+def createLimbFK(controlSize: float,
+                 limbType: str,
+                 IKFKgroup: str,
+                 limbControlGroup: str,
+                 FKcontrols: list[str],
+                 jointChain: list[str]):
     """ Create FK setup for a limb.  """
 
     # create fk joint chain
@@ -693,6 +687,7 @@ def createLimbFK(jointChain: list[str]):
     for i, bindJoint in enumerate(jointChain):
         controlName = bindJoint.replace("BIND_JNT", "FK_CTRL")
         control, group = createControl(name=controlName, shape="circle", size=(7 * controlSize))
+        FKcontrols.append(control)
 
         # move to bind joint and transfer transforms
         cmds.matchTransform(group, bindJoint)
@@ -701,8 +696,7 @@ def createLimbFK(jointChain: list[str]):
         # fix rotation
         cmds.setAttr(f"{control}.rotateX", 180)
 
-        if limbType == "leg" and i == 2:
-            cmds.setAttr(f"{control}.rotateZ", 90)
+        if limbType == "leg" and i == 2: cmds.setAttr(f"{control}.rotateZ", 90)
             
         cmds.makeIdentity(control, apply=True, rotate=True)
 
@@ -712,20 +706,7 @@ def createLimbFK(jointChain: list[str]):
         controls.append(control)
 
         # parent to previous control
-        if i != 0:
-            cmds.parent(group, controls[i-1])
-
-
-    # add clavicle control
-    # if limbType == "arm" and clavicleControl:
-    #     clavicleJoint = cmds.pickWalk(jointChain[0], direction='up')[0]
-    #     clavicleJoint = cmds.pickWalk(clavicleJoint, direction='up')[0]
-
-    #     control, group = createControl(name=clavicleJoint.replace("BIND_JNT", "FK_CTRL"), shape="circle", size=(5 * controlSize))
-    #     cmds.matchTransform(group, clavicleJoint)
-    #     transferTransformsToOPM(group)
-
-    #     cmds.parent(controls[0], control)
+        if i != 0: cmds.parent(group, controls[i-1])
 
 
     # add ankle locator at fk joint position and parent to fk ankle ctrl to help with matching ik to fk
@@ -735,23 +716,31 @@ def createLimbFK(jointChain: list[str]):
         cmds.parent(ankleLocator, jointChain[2].replace("BIND_JNT", "FK_CTRL"))
         cmds.setAttr(f"{ankleLocator}.visibility", 0)
 
+    # constrain root fk control to chest or cog control if they exist
+    if limbType == "arm" and cmds.objExists("C_chest_CTRL"):
+        cmds.parentConstraint("C_chest_CTRL", FKcontrols[0].replace("CTRL", "GRP"), maintainOffset=True)
+
+    if limbType == "leg" and cmds.objExists("C_cog_CTRL"):
+        cmds.parentConstraint("C_cog_CTRL", FKcontrols[0].replace("CTRL", "GRP"), maintainOffset=True)
 
     # HIERARCHY
-    # if limbType == "arm" and clavicleControl:
-    #     cmds.parent(group, limbControlGroup)
-    # else:
     cmds.parent(controls[0].replace("CTRL", "GRP"), limbControlGroup)
-
     cmds.parent(jointChain[0].replace("BIND", "FK"), IKFKgroup)
-        
     cmds.select(clear=True)
 
 
 
-def createLimbIK(jointChain: list[str]):
+def createLimbIK(globalScale: float,
+                 controlSize: float,
+                 limbSide: str,
+                 limbType: str,
+                 limb: str,
+                 wsLocator: str,
+                 IKFKgroup: str,
+                 limbControlGroup: str,
+                 IKcontrols: list[str],
+                 jointChain: list[str]):
     """ Create the IK setup for a limb. """
-
-    global IKcontrols
 
     IKrootControl = jointChain[0].replace("BIND_JNT", "IK_CTRL")
     IKrootGroup = IKrootControl.replace("CTRL", "GRP")
@@ -775,8 +764,7 @@ def createLimbIK(jointChain: list[str]):
     # set preferred angle
     for joint in IKjoints:
         currentRotation = cmds.xform(joint, query=True, rotation=True, worldSpace=False)
-        for i, axis in enumerate(["X", "Y", "Z"]):
-            cmds.setAttr(f'{joint}.preferredAngle{axis}', currentRotation[i])
+        for i, axis in enumerate(["X", "Y", "Z"]): cmds.setAttr(f'{joint}.preferredAngle{axis}', currentRotation[i])
 
 
     # CREATE CONTROLS
@@ -784,11 +772,11 @@ def createLimbIK(jointChain: list[str]):
     # limb control (arm/leg)
     if not cmds.objExists(IKcontrol):
         IKcontrol, IKgroup = createControl(name=IKcontrol, shape="box", size=(5 * controlSize))
+        IKcontrols.append(IKcontrol)
         cmds.matchTransform(IKgroup, jointChain[2])
 
         if limbType == "leg":
-            for axis in ["X", "Y", "Z"]:
-                cmds.setAttr(f"{IKgroup}.rotate{axis}", 0)
+            for axis in ["X", "Y", "Z"]: cmds.setAttr(f"{IKgroup}.rotate{axis}", 0)
 
         transferTransformsToOPM(IKgroup)
     else:
@@ -797,6 +785,7 @@ def createLimbIK(jointChain: list[str]):
     # root control (shoulder/hip)
     if not cmds.objExists(IKrootControl):
         IKrootControl, IKrootGroup = createControl(name=IKrootControl, shape="handle", size=(1 * controlSize))
+        IKcontrols.append(IKrootControl)
 
         if limbSide == "R":
             cmds.rotate(0, 180, 0, IKrootControl)
@@ -810,12 +799,13 @@ def createLimbIK(jointChain: list[str]):
     # pole vector
     if not cmds.objExists(PVcontrol):
         PVcontrol, PVgroup = createControl(name=PVcontrol, shape="pyramid", size=(1 * controlSize))
+        IKcontrols.append(PVcontrol)
 
         cmds.setAttr(f"{PVcontrol}.rotateX", -90)
         cmds.makeIdentity(PVcontrol, apply=True)
 
         # move PV to correct location
-        PVpos = calculatePVposition(jointChain)
+        PVpos = calculatePVposition(globalScale=globalScale, jointChain=jointChain)
         cmds.move(PVpos[0], PVpos[1], PVpos[2], PVgroup)
 
         # move translate values to offset parent matrix
@@ -825,25 +815,32 @@ def createLimbIK(jointChain: list[str]):
 
 
     # IK HANDLE
-    # create IK handle and parent to correct control
+    # create IK handle and parent constrain to correct control
     cmds.ikHandle(name=f"{limb}_HNDL",
                   solver="ikRPsolver",
                   startJoint=jointChain[0].replace("BIND", "IK"),
                   endEffector=jointChain[2].replace("BIND", "IK"))
-    cmds.parent(f"{limb}_HNDL", IKcontrol)
-
-    # hide IK handle
-    cmds.setAttr(f"{limb}_HNDL.visibility", 0)
+    cmds.parentConstraint(IKcontrol, f"{limb}_HNDL", maintainOffset=True)
+    cmds.parent(f"{limb}_HNDL", IKFKgroup)
 
     # add orient constraint for wrist control
-    if limbType == "arm":
-        cmds.orientConstraint(IKcontrol, jointChain[2].replace("BIND", "IK"))
+    if limbType == "arm": cmds.orientConstraint(IKcontrol, jointChain[2].replace("BIND", "IK"))
 
     # add PV constraint
     cmds.poleVectorConstraint(PVcontrol, f"{limb}_HNDL")
 
 
     # POLE VECTOR OFFSET
+
+    # create pole vector arrow visibility attribute
+    cmds.select(PVcontrol)
+    cmds.addAttr(attributeType="bool",
+                 longName="arrowVisibility",
+                 niceName="Arrow Visibility")
+    cmds.setAttr(f"{PVcontrol}.arrowVisibility", keyable=True)
+    cmds.setAttr(f"{PVcontrol}.arrowVisibility", True)
+    cmds.select(clear=True)
+
 
     # create follow attribute
     cmds.select(PVcontrol)
@@ -885,14 +882,16 @@ def createLimbIK(jointChain: list[str]):
 
     # add PV annotation arrow
     PVarrow = f"{limb}_PV_ARROW"
+    PVarrowGroup = cmds.group(empty=True, name=f"{limb}_PV_ARROW_GRP")
     annotationShape = cmds.createNode("annotationShape", name=f"{PVarrow}Shape")
 
     cmds.connectAttr(f"{limb}_PV_CTRLShape.worldMatrix[0]",
-                        f"{annotationShape}.dagObjectMatrix[0]")
+                     f"{annotationShape}.dagObjectMatrix[0]")
 
     cmds.matchTransform(PVarrow, f"{jointChain[1].replace("BIND", "IK")}")
     cmds.parentConstraint(f"{jointChain[1].replace("BIND", "IK")}", PVarrow, maintainOffset=True)
-    cmds.parent(PVarrow, PVgroup)
+    cmds.parent(PVarrow, PVarrowGroup)
+    cmds.parent(PVarrowGroup, PVgroup)
     IKcontrols.append(PVarrow)
 
 
@@ -921,21 +920,20 @@ def createLimbIK(jointChain: list[str]):
     cmds.parent(PVgroup, limbControlGroup)
     cmds.parent(IKrootGroup, limbControlGroup)
     
-    cmds.parent(offsetParent, f"{limb}_IKFK")
-    cmds.parent(upObject, f"{limb}_IKFK")
+    cmds.parent(offsetParent, IKFKgroup)
+    cmds.parent(upObject, IKFKgroup)
 
     cmds.select(clear=True)
 
 
 
-def createLimbIKFKswitch(jointChain: list[str], toeList: list[str] = []) -> list[str]:
+def createLimbIKFKswitch(limb: str,
+                         IKFKswitch: str,
+                         IKFKgroup: str,
+                         jointChain: list[str]) -> list[str]:
     """ Create the switch between FK and IK joints, then connect it to the IK/FK switch attribute.
     
     Return list of created attributes. """
-
-    global IKFKswitch
-
-    IKFKswitch = f"{limb}_IKFK_switch"
 
     # ATTRIBUTES
     # create switch group
@@ -988,11 +986,14 @@ def createLimbIKFKswitch(jointChain: list[str], toeList: list[str] = []) -> list
                          f"{getConstraint}.{getWeights[1]}",
                          force=True)
 
-    return ["attributeDivider", "IKFKswitch"]
+    return [f"{IKFKswitch}.attributeDivider", f"{IKFKswitch}.IKFKswitch"]
 
 
 
-def createStretch(limb: str,
+def createStretch(limbType: str,
+                  limb: str,
+                  IKFKgroup: str,
+                  IKFKswitch: str,
                   jointChain: list[str]) -> list[str]:
     """ Add stretch to IK limb with options for stretchiness and stretch type.
     
@@ -1013,13 +1014,6 @@ def createStretch(limb: str,
 
     cmds.select(clear=True)
 
-    # parent constrain stretch root joint to chest/cog control if they exist
-    if limbType == "arm" and cmds.objExists("C_chest_CTRL"):
-        cmds.parentConstraint("C_chest_CTRL", stretchJointList[0], maintainOffset=True)
-
-    if limbType == "leg" and cmds.objExists("C_cog_CTRL"):
-        cmds.parentConstraint("C_cog_CTRL", stretchJointList[0], maintainOffset=True)
-
 
     # create end position locator, move to end joint, and parent to end joint control
     cmds.spaceLocator(name=f"{limb}_endPos_LOC")
@@ -1030,7 +1024,7 @@ def createStretch(limb: str,
     cmds.setAttr(f"{limb}_endPos_LOC.visibility", 0)
 
     # build distance nodes for each section (but skip finger/toe joints)
-    cmds.shadingNode("plusMinusAverage", asUtility=True, name=(limb + "_length"))
+    cmds.shadingNode("plusMinusAverage", asUtility=True, name=(f"{limb}_length"))
 
     for i in range(2):
             cmds.shadingNode("distanceBetween", asUtility=True, name=f"{stretchJointList[i]}_distnode")
@@ -1188,15 +1182,263 @@ def createStretch(limb: str,
     cmds.setAttr(f"{IKFKswitch}.stretchType", 1)
 
     # fix hierarchy
-    cmds.parent(stretchJointList[0], f"{limb}_IKFK")
+    cmds.parent(stretchJointList[0], IKFKgroup)
 
     cmds.select(clear=True)
 
-    return ["stretchiness", "stretchType"]
+    return [f"{IKFKswitch}.stretchiness", f"{IKFKswitch}.stretchType"]
 
 
 
-def createClavicle(jointChain: list[str]):
+def createVolumePreservation(limb: str,
+                             IKFKswitch: str,
+                             jointChain: list[str]) -> list[str]:
+    """ Add volume preservation for IK limb with volume offset attribute.
+     
+    Return volume preservation attribute. """
+    
+    # create volume offset attribute
+    cmds.select(IKFKswitch)
+    cmds.addAttr(attributeType="float",
+                 longName="volumeOffset",
+                 niceName="Volume Offset")
+    cmds.setAttr(f"{IKFKswitch}.volumeOffset", keyable=True)
+    cmds.select(clear=True)
+
+    # create multiply divide node with operation power
+    cmds.shadingNode("multiplyDivide", asUtility=True, name=f"{limb}_volume")
+    cmds.setAttr(f"{limb}_volume.operation", 3)
+
+    # connect main stretch value to volume node
+    cmds.connectAttr(f"{limb}_blendColors.outputR",
+                     f"{limb}_volume.input1X",
+                     force=True)
+
+    # connect volume node to condition node to control scaling
+    cmds.connectAttr(f"{limb}_volume.outputX",
+                     f"{limb}_condition.colorIfTrueG",
+                     force=True)
+    
+    # connect to knee/elbow
+    cmds.connectAttr(f"{limb}_condition.outColorG",
+                     f"{jointChain[1]}.scaleY",
+                     force=True)
+    cmds.connectAttr(f"{limb}_condition.outColorG",
+                     f"{jointChain[1]}.scaleZ",
+                     force=True)
+    
+    # connect to wrist
+    cmds.connectAttr(f"{limb}_condition.outColorG",
+                     f"{jointChain[2]}.scaleY",
+                     force=True)
+    cmds.connectAttr(f"{limb}_condition.outColorG",
+                     f"{jointChain[2]}.scaleZ",
+                     force=True)
+    
+    # connect to main volume attribute
+    cmds.connectAttr(f"{IKFKswitch}.volumeOffset",
+                     f"{limb}_volume.input2X",
+                     force=True)
+    
+    cmds.select(clear=True)
+
+    return [f"{IKFKswitch}.volumeOffset"]
+
+
+
+def createRollJoints(globalScale: float,
+                     limbSide: str,
+                     limbType: str,
+                     limb: str,
+                     rigGroup: str,
+                     jointChain: list[str]):
+    """ Adds roll joints for the upper and lower limbs. """
+
+    # HIERARCHY
+    rollGroup = cmds.group(empty=True, name=f"{limb}_roll")
+    cmds.parent(rollGroup, rigGroup)
+
+    # CREATE JOINTS
+
+    # create roll joints
+    rollJointList = [jointChain[0].replace("BIND", "ROLL")]
+
+    if limbType == "arm":
+        rollJointList.append(f"{limbSide}_bicep_ROLL_JNT")
+    else:
+        rollJointList.append(f"{limbSide}_thigh_ROLL_JNT")
+
+    rollJointList.append(jointChain[2].replace("BIND", "ROLL"))
+
+    if limbType == "arm":
+        rollJointList.append(f"{limbSide}_forearm_ROLL_JNT")
+    else:
+        rollJointList.append(f"{limbSide}_calf_ROLL_JNT")
+
+    for i, rollJoint in enumerate(rollJointList):
+        # set offset for lower limb joints
+        j = 2 if i > 1 else 0
+        if i > 1: cmds.select(clear=True)
+
+        cmds.joint(name=rollJoint, radius=2)
+
+        # make local transformation axes visible ###### TEMP !!
+        # cmds.setAttr(f"{rollJoint}.displayLocalAxis", True)
+
+        # move to joint
+        if limbType == "leg" and i > 1:
+            cmds.matchTransform(rollJoint, jointChain[1])
+            constraint = cmds.pointConstraint(jointChain[2], rollJoint)
+            cmds.delete(constraint)
+        else:
+            cmds.matchTransform(rollJoint, jointChain[0 + j])
+
+        # place mid roll joint
+        if i == 1 or i == 3:
+            constraint = cmds.pointConstraint(jointChain[0 + j], jointChain[1], rollJointList[i], maintainOffset=False)
+            cmds.delete(constraint)
+
+        cmds.makeIdentity(rollJoint, apply=True, rotate=True, scale=False)
+
+    cmds.select(clear=True)
+
+    # create follow joints
+    followJointList = []
+
+    for rollJoint in rollJointList [:2]:
+        followJoint = rollJoint.replace("ROLL", "FOLLOW")
+        followJointList.append(followJoint)
+
+        cmds.joint(name=followJoint, radius=1)
+        cmds.matchTransform(followJoint, rollJoint)
+        cmds.makeIdentity(followJoint, apply=True, rotate=True, scale=False)
+
+    cmds.parentConstraint(jointChain[0], followJointList[0], maintainOffset=True)
+    cmds.parent(followJointList[0], rollGroup)
+    cmds.select(clear=True)
+
+    # SETUP
+
+    # constrain roll root to root
+    group = cmds.group(empty=True, name=rollJointList[0].replace("JNT", "GRP"))
+    cmds.parent(group, rollGroup)
+    cmds.parent(rollJointList[0], group)
+    cmds.parentConstraint(jointChain[0], group, maintainOffset=True)
+
+    # parent constrain both roll joints to elbow/knee joint
+    for rollJoint in rollJointList[2:]:
+        group = cmds.group(empty=True, name=rollJoint.replace("JNT", "GRP"))
+        cmds.parent(group, rollGroup)
+        cmds.parent(rollJoint, group)
+        cmds.parentConstraint(jointChain[1], group, maintainOffset=True)
+
+    # aim constraint
+    for i, rollJoint in enumerate([rollJointList[0], rollJointList[2]]):
+        i *= 2
+
+        # inverse value multiplier for right side
+        if limbSide == "L":
+            multiplier = 1
+        else:
+            multiplier = -1
+
+        # create up object for aim
+        upObject = cmds.spaceLocator(name=jointChain[i].replace("BIND_JNT", "ROLL_AIM"))[0]
+        cmds.matchTransform(upObject, rollJoint)
+        cmds.move(0, 0, -(50 * globalScale * multiplier), upObject,
+                  relative=True, objectSpace=True, worldSpaceDistance=True)
+
+        # aim roll joint to elbow/knee
+        cmds.aimConstraint(jointChain[1], rollJoint,
+                            aim=((-1 * multiplier), 0, 0), upVector=(0, 0, -1 * multiplier),
+                            maintainOffset=True,
+                            worldUpType="object",
+                            worldUpObject=upObject)
+    
+    # parent up object to follow joint
+    cmds.parent(jointChain[0].replace("BIND_JNT", "ROLL_AIM"), followJointList[0])
+
+    # parent constrain up object to bind joint
+    cmds.parentConstraint(jointChain[2], jointChain[2].replace("BIND_JNT", "ROLL_AIM"), maintainOffset=True)
+    cmds.parent(jointChain[2].replace("BIND_JNT", "ROLL_AIM"), rollGroup)
+
+    
+    # create IK handle and parent
+    IKhandle = cmds.ikHandle(name=f"{followJointList[0]}_HNDL",
+                             solver="ikRPsolver",
+                             startJoint=followJointList[0],
+                             endEffector=followJointList[1])[0]
+    cmds.parentConstraint(jointChain[1], IKhandle)
+    cmds.parent(IKhandle, rollGroup)
+
+    # set pole vector
+    for axis in ["X", "Y", "Z"]: cmds.setAttr(f"{IKhandle}.poleVector{axis}", 0)
+
+
+    # connect joints
+    multi = cmds.shadingNode("multiplyDivide", asUtility=True, name=f"{limb}_ROLL_multi")
+    cmds.setAttr(f"{multi}.input2X", 0.5)
+    cmds.setAttr(f"{multi}.input2Y", 0.5)
+
+    cmds.connectAttr(f"{jointChain[0]}.rotateX", f"{multi}.input1X", force=True)
+    cmds.connectAttr(f"{multi}.outputX", f"{rollJointList[1]}.rotateX", force=True)
+
+    cmds.connectAttr(f"{rollJointList[2]}.rotateX", f"{multi}.input1Y", force=True)
+    cmds.connectAttr(f"{multi}.outputY", f"{rollJointList[3]}.rotateX", force=True)
+
+
+    # if there is a bind joints set, add roll joints (except wrist roll) to it and remove shoulder/hip joints
+    set = "bindJoints_SET"
+    if cmds.objExists(set):
+        # add roll joints
+        for rollJoint in [rollJointList[0], rollJointList[1], rollJointList[3]]:
+            cmds.sets(rollJoint, addElement=set)
+
+        # remove shoulder/hip
+        cmds.sets(jointChain[0], remove=set)
+
+
+    cmds.select(clear=True)
+
+
+
+def createClavicle(controlSize: float,
+                   limbControlGroup: str,
+                   FKcontrols: list[str],
+                   jointChain: list[str]):
+    """ Create basic FK clavicle control. """
+
+    clavicleJoint = cmds.pickWalk(jointChain[0], direction='up')[0]
+
+    control, group = createControl(name=clavicleJoint.replace("BIND_JNT", "FK_CTRL"), shape="circle", size=(2 * controlSize))
+    cmds.matchTransform(group, clavicleJoint)
+    transferTransformsToOPM(group)
+
+    # parent constrain clavicle joint
+    cmds.parentConstraint(control, clavicleJoint, maintainOffset=True)
+
+    # HIERARCHY
+    # delete old parent constraint for root controls and create new
+    for controlGroup in [FKcontrols[0].replace("CTRL", "GRP"), jointChain[0].replace("BIND_JNT", "IK_GRP")]:
+        constraint = cmds.listConnections(controlGroup, type="parentConstraint")[0]
+        cmds.delete(constraint)
+        cmds.parentConstraint(control, controlGroup, maintainOffset=True)
+
+    # constrain to chest control if it exists
+    if cmds.objExists("C_chest_CTRL"):
+        cmds.parentConstraint("C_chest_CTRL", group, maintainOffset=True)
+
+    # parent to control group
+    cmds.parent(group, limbControlGroup)
+
+
+
+def createAdvancedClavicle(controlSize: float,
+                           limbSide: str,
+                           IKFKgroup: str,
+                           limbControlGroup: str,
+                           IKcontrols: list[str],
+                           jointChain: list[str]):
     """ Create advanced clavicle setup. Taken from mrpaulpopov's maya-clavicle-rig-tool on GitHub. """
 
     # names
@@ -1306,6 +1548,7 @@ def createClavicle(jointChain: list[str]):
     IKhandle = cmds.ikHandle(startJoint=clavicle1Joint, endEffector=clavicle2Joint,
                              name=f"{limbSide}_clavicle_HNDL", solver='ikSCsolver')[0]
     control, group = createControl(name=f"{limbSide}_clavicle_CTRL", shape="arrow", size=(2 * controlSize))
+    IKcontrols.append(control)
 
     if limbSide == "L":
         rot = -45
@@ -1401,12 +1644,23 @@ def createClavicle(jointChain: list[str]):
 def ___________CREATE_EXTREMITY___________(): pass
 
 
-def createExtremityFK(jointList: list[list[str]], jointChain: list[str]):
-    """ Create the FK setup for a hand or foot. """
+def createExtremityFK(controlSize: float,
+                      reverseFoot: bool,
+                      limbSide: str,
+                      limbType: str,
+                      handControlGroup: str,
+                      footControlGroup: str,
+                      FKcontrols: list[str],
+                      IKcontrols: list[str],
+                      jointChain: list[str],
+                      digitList: list[str]):
+    """ Create the FK setup for a hand or foot.
+     
+    Return list of controls. """
 
     # foot with ik and fk setup
     if limbType == "leg" and reverseFoot:
-        for toe in jointList:
+        for toe in digitList:
             for joint in toe:
                 # create new joint chain if it's a foot that will have both ik and fk
                 newJoint = joint.replace("BIND", "FK")
@@ -1418,13 +1672,26 @@ def createExtremityFK(jointList: list[list[str]], jointChain: list[str]):
             cmds.select(clear=True)
 
     # add controls to all joints except last one
-    for extremity in jointList:
-        for joint in extremity[:-1]:
+    for digit in digitList:
+        for i, joint in enumerate(digit[:-1]):
 
             # create controls
             controlSuffix = "FK_CTRL" if limbType == "leg" else "CTRL"
             controlName = joint.replace("BIND_JNT", controlSuffix)
-            control, group = createControl(name=controlName, shape="circle", size=(controlSize * 1.5))
+
+            if i == 0:
+                # create different controls for the metacarpals/metatarsals
+                control, group = createControl(name=controlName, shape="handle", size=(0.3 * controlSize))
+                if limbSide == "L":
+                    cmds.rotate(90, 0, 0, control)
+                else:
+                    cmds.rotate(-90, 0, 0, control)
+                cmds.makeIdentity(control, apply=True, rotate=True)
+            else:
+                control, group = createControl(name=controlName, shape="circle", size=(1.5 * controlSize))
+
+            # add to FK control group if they are FK controls
+            if control.find("FK") != -1: FKcontrols.append(control)
 
             cmds.matchTransform(group, joint, scale=False)
             transferTransformsToOPM(group)
@@ -1440,26 +1707,214 @@ def createExtremityFK(jointList: list[list[str]], jointChain: list[str]):
             prevControl = prevJoint.replace("BIND_JNT", controlSuffix)
             if cmds.objExists(prevControl):
                 cmds.parent(group, prevControl)
+                transferTransformsToOPM(group)
 
             # HIERARCHY
-            if joint == extremity[0]:
+            if joint == digit[0]:
                 if limbType == "arm":
                     cmds.parent(group, handControlGroup)
                 else:
                     cmds.parent(group, footControlGroup)
 
     # parent base controls to hand bind joint
-    for extremity in jointList:
-        cmds.parentConstraint(jointChain[2], extremity[0].replace("BIND_JNT", controlSuffix), maintainOffset=True)
+    for digit in digitList:
+        cmds.parentConstraint(jointChain[2], digit[0].replace("BIND_JNT", controlSuffix.replace("CTRL", "GRP")), maintainOffset=True)
 
     cmds.select(clear=True)
 
+    controlList = []
+    # create control list from joint list
+    for digit in digitList:
+        controlChain = []
+        
+        for joint in digit[:-1]:
+            controlChain.append(joint.replace("BIND_JNT", controlSuffix))
 
-def createFootIK(foot: str, toeList: list[list[str]], jointChain: list[str], reverseFootJoints: tuple[str]):
+        controlList.append(controlChain)
+
+    return controlList
+
+
+
+def createExtremityControl(limbSide: str,
+                           limbType: str,
+                           IKFKgroup: str,
+                           controlList: list[str]):
+    """ Create additional control with options for spread and bend for all finger/toe joints. """
+
+    # create variables and names
+
+    if limbType == "arm":
+        extremity = f"{limbSide}_hand"
+        digit = f"{limbSide}_finger"
+    else:
+        extremity = f"{limbSide}_foot"
+        digit = f"{limbSide}_toe"
+    
+    # get name and add spaces for capital letters (go from maya naming conv to normal name), then capitalise all words
+    digitName = digit.split("_")[1]
+    digitName = ''.join([' ' + char if char.isupper() else char for char in digitName]).strip()
+    digitName = digitName.title()
+
+    controlSuffix = "FK_CTRL" if limbType == "leg" else "CTRL"
+    extremityGroup = f"{extremity}_SDK_CTRL"
+    
+    # create group to hold attributes
+    if not cmds.objExists(extremityGroup):
+        cmds.group(empty=True, name=extremityGroup)
+        cmds.parent(extremityGroup, IKFKgroup)
+
+    # add SDK group to all controls
+    for controlChain in controlList:
+        for control in controlChain[1:]:    # skip first joint (metacarpal/tarsal)
+            SDKgroup = cmds.group(empty=True, name=control.replace("CTRL", "SDK"))
+            cmds.matchTransform(SDKgroup, control)
+            cmds.parent(SDKgroup, control.replace("CTRL", "GRP"))
+            cmds.parent(control, SDKgroup)
+
+    # ATTRIBUTES
+
+    divider = f"{extremityGroup}.{extremity}Divider"
+    bend = f"{extremityGroup}.{digit}_bend"
+    spread = f"{extremityGroup}.{digit}_spread"
+
+    # add attribute divider
+    cmds.select(extremityGroup)
+    cmds.addAttr(attributeType="enum",
+                 longName=f"{extremity}Divider",
+                 niceName="###############",
+                 enumName=f"{digitName.upper()}S")
+    cmds.setAttr(divider, channelBox=True)
+    cmds.select(clear=True)
+
+    # add bend attribute
+    cmds.select(extremityGroup)
+    cmds.addAttr(attributeType="float",
+                 longName=f"{digit}_bend",
+                 niceName=f"{digitName} Bend",
+                 hasMinValue=True, hasMaxValue=True,
+                 minValue=-1, maxValue=1, defaultValue=0)
+    cmds.setAttr(bend, channelBox=True)
+    cmds.setAttr(bend, keyable=True)
+    cmds.select(clear=True)
+
+    # add spread attribute
+    cmds.select(extremityGroup)
+    cmds.addAttr(attributeType="float",
+                 longName=f"{digit}_spread",
+                 niceName=f"{digitName} Spread",
+                 hasMinValue=True, hasMaxValue=True,
+                 minValue=-1, maxValue=1, defaultValue=0)
+    cmds.setAttr(spread, channelBox=True)
+    cmds.setAttr(spread, keyable=True)
+    cmds.select(clear=True)
+
+    # add attribute proxy to digits
+    createProxyAttributes(attributes=[divider, bend, spread], objects=sum(controlList, []))
+
+
+    # SET DRIVEN KEYS FOR BEND
+
+    # set attribute and controls to min value
+    cmds.setAttr(bend, -1)
+
+    for controlChain in controlList:
+        for i, control in enumerate(controlChain[1:]):
+            value = 40 if i == 0 else 30
+            cmds.setAttr(f"{control.replace("CTRL", "SDK")}.rotateZ", value)
+
+    # set driven key
+    for controlChain in controlList:
+        for control in controlChain[1:]:
+            cmds.setDrivenKeyframe(f"{control.replace("CTRL", "SDK")}.rotateZ",
+                                   currentDriver=bend)
+
+
+    # set attribute and controls to max value
+    cmds.setAttr(bend, 1)
+
+    for controlChain in controlList:
+        for i, control in enumerate(controlChain[1:]):
+            value = -50 if i == 0 else -60
+            cmds.setAttr(f"{control.replace("CTRL", "SDK")}.rotateZ", value)
+
+    # set driven key
+    for controlChain in controlList:
+        for control in controlChain[1:]:
+            cmds.setDrivenKeyframe(f"{control.replace("CTRL", "SDK")}.rotateZ",
+                                   currentDriver=bend)
+
+
+    # set attribute and all controls to 0
+    cmds.setAttr(bend, 0)
+            
+    for controlChain in controlList:
+        for control in controlChain[1:]:
+            cmds.setAttr(f"{control.replace("CTRL", "SDK")}.rotateZ", 0)
+
+    # set driven key
+    for controlChain in controlList:
+        for control in controlChain[1:]:
+            cmds.setDrivenKeyframe(f"{control.replace("CTRL", "SDK")}.rotateZ",
+                                    currentDriver=bend)
+
+
+    # SET DRIVEN KEYS FOR SPREAD
+
+    # set attribute and all controls to min value
+    cmds.setAttr(spread, -1)
+
+    values = [10, 5, -5, -10]
+    
+    for i, controlChain in enumerate(controlList[1:]):  # skip thumb joint
+        cmds.setAttr(f"{controlChain[1].replace("CTRL", "SDK")}.rotateY", values[i])
+
+    # set driven key
+    for controlChain in controlList[1:]:    # skip thumb joint
+        cmds.setDrivenKeyframe(f"{controlChain[1].replace("CTRL", "SDK")}.rotateY",
+                               currentDriver=spread)
+
+
+    # set attribute and all controls to max value
+    cmds.setAttr(spread, 1)
+
+    values = [-30, -10, 10, 30]
+
+    for i, controlChain in enumerate(controlList[1:]):  # skip thumb joint
+        cmds.setAttr(f"{controlChain[1].replace("CTRL", "SDK")}.rotateY", values[i])
+
+    # set driven key
+    for controlChain in controlList[1:]:    # skip thumb joint
+        cmds.setDrivenKeyframe(f"{controlChain[1].replace("CTRL", "SDK")}.rotateY",
+                               currentDriver=spread)
+
+
+    # set attribute and all controls to 0
+    cmds.setAttr(spread, 0)
+
+    for controlChain in controlList[1:]:    # skip thumb joint
+        cmds.setAttr(f"{controlChain[1].replace("CTRL", "SDK")}.rotateY", 0)
+
+    # set driven key
+    for controlChain in controlList[1:]:    # skip thumb joint
+        cmds.setDrivenKeyframe(f"{controlChain[1].replace("CTRL", "SDK")}.rotateY",
+                                currentDriver=spread)
+
+
+    # reset attributes to 0
+    cmds.setAttr(bend, 0)
+    cmds.setAttr(spread, 0)
+
+
+
+def createFootIK(limb: str,
+                 jointChain: list[str],
+                 reverseFootTuple: tuple[str],
+                 toeList: list[str]):
     """ Create the setup for IK foot. """
 
     # unpack reverse foot joints
-    heelJoint, tipJoint, ballJoint, mainJoint = reverseFootJoints
+    foot, heelJoint, tipJoint, ballJoint, mainJoint = reverseFootTuple
 
     # create new joint chain
     for toe in toeList:
@@ -1519,12 +1974,16 @@ def createFootIK(foot: str, toeList: list[list[str]], jointChain: list[str], rev
         cmds.parent(f"{toe[0]}_OFFSET", ballJoint)
         cmds.parent(f"{toe[1]}_OFFSET", tipJoint)
 
-    # parent ik handle to reverse foot main joint
-    cmds.parent(f"{limb}_HNDL", mainJoint)
+    # parent constrain ik handle to reverse foot main joint
+    getConstraint = cmds.listConnections(f"{limb}_HNDL", type="parentConstraint")[0]
+    cmds.delete(getConstraint)
+    cmds.parentConstraint(mainJoint, f"{limb}_HNDL", maintainOffset=True)
 
 
 
-def createFootIKFKswitch(toeList: list[list[str]]) -> str:
+def createFootIKFKswitch(limb: str,
+                         IKFKswitch: str,
+                         toeList: list[str]) -> list[str]:
     """ Create the switch between FK and IK joints, then connect it to the a new foot IK/FK switch attribute.
     
     Return name of IKFK switch attribute. """
@@ -1564,16 +2023,23 @@ def createFootIKFKswitch(toeList: list[list[str]]) -> str:
                              f"{getConstraint}.{getWeights[1]}",
                              force=True)
 
-    return "footIKFKswitch"
+    return [f"{IKFKswitch}.footIKFKswitch"]
 
 
-def createFootRoll(foot: str, reverseFootJoints: tuple[str]) -> str:
+
+def createFootRoll(globalScale: float,
+                controlSize: float,
+                limbSide: str,
+                limb: str,
+                footControlGroup: str,
+                IKcontrols: list[str],
+                reverseFootTuple: tuple[str]) -> str:
     """ Setup foot roll using a new control.
      
     Return name of roll control. """
 
     # unpack reverse foot joints
-    heelJoint, tipJoint, ballJoint, mainJoint = reverseFootJoints
+    foot, heelJoint, tipJoint, ballJoint, mainJoint = reverseFootTuple
 
     controlMultiplier = 10
     ballLimit = 3
@@ -1591,16 +2057,12 @@ def createFootRoll(foot: str, reverseFootJoints: tuple[str]) -> str:
     # move control into position
     cmds.matchTransform(rollGroup, f"{limb}_IK_CTRL")
 
-    cmds.move(0, 0, (30 * globalScale), rollGroup,
-            relative=True, objectSpace=True, worldSpaceDistance=True)
-
-    # UNCOMMENT IF IK CONTROL IS INVERSED LIKE THE JOINT
-    # if limbSide == "L":
-    #     cmds.move(0, 0, (30 * globalScale), rollGroup,
-    #             relative=True, objectSpace=True, worldSpaceDistance=True)
-    # else:
-    #     cmds.move(0, 0, (-30 * globalScale), rollGroup,
-    #             relative=True, objectSpace=True, worldSpaceDistance=True)
+    if limbSide == "L":
+        cmds.move(0, 0, (30 * globalScale), rollGroup,
+                relative=True, objectSpace=True, worldSpaceDistance=True)
+    else:
+        cmds.move(0, 0, (-30 * globalScale), rollGroup,
+                relative=True, objectSpace=True, worldSpaceDistance=True)
         
     cmds.setAttr(f"{rollGroup}.translateY", 0)
     transferTransformsToOPM(rollGroup)
@@ -1611,14 +2073,18 @@ def createFootRoll(foot: str, reverseFootJoints: tuple[str]) -> str:
 
     rollControlZ = f"{rollControl}.translateZ"
 
-    # UNCOMMENT IF IK CONTROL IS INVERSED LIKE THE JOINT
     # set translate Z value to influence the roll, inverse for right side bc the joints are mirrored
-    # if limbSide == "L":
-    #     rollControlZ = f"{rollControl}.translateZ"
-    # else:
-    #     cmds.shadingNode("reverse", asUtility=True, name=f"{foot}_reverse")
-    #     cmds.connectAttr(f"{rollControl}.translateZ", f"{foot}_reverse.inputX")
-    #     rollControlZ = f"{foot}_reverse.outputX"
+    if limbSide == "L":
+        rollControlZ = f"{rollControl}.translateZ"
+    else:
+        # cmds.shadingNode("reverse", asUtility=True, name=f"{foot}_reverse")
+        # cmds.connectAttr(f"{rollControl}.translateZ", f"{foot}_reverse.inputX")
+        # rollControlZ = f"{foot}_reverse.outputX"
+        cmds.shadingNode("multiplyDivide", asUtility=True, name=f"{foot}_reverse")
+        cmds.setAttr(f"{foot}_reverse.input2X", -1)
+        cmds.connectAttr(f"{rollControl}.translateZ", f"{foot}_reverse.input1X")
+        rollControlZ = f"{foot}_reverse.outputX"
+
 
     # NODE SETUP
 
@@ -1683,13 +2149,17 @@ def createFootRoll(foot: str, reverseFootJoints: tuple[str]) -> str:
 
 
 
-def createFootBank(foot: str, rollControl: str, reverseFootJoints: tuple[str]):
+def createFootBank(limbSide: str,
+                   limb: str,
+                   IKFKgroup: str,
+                   reverseFootTuple: tuple[str],
+                   rollControl: str):
     """ Setup foot bank using a new control.
          
     Return name of roll control. """
 
     # unpack reverse foot joints
-    heelJoint, tipJoint, ballJoint, mainJoint = reverseFootJoints
+    foot, heelJoint, tipJoint, ballJoint, mainJoint = reverseFootTuple
 
     outerGroup = cmds.group(empty=True, name=f"{foot}_outer_OFFSET")
     innerGroup = cmds.group(empty=True, name=f"{foot}_inner_OFFSET")
@@ -1705,6 +2175,7 @@ def createFootBank(foot: str, rollControl: str, reverseFootJoints: tuple[str]):
         cmds.move(offset, 0, 0, group,
                   relative=True, objectSpace=True, worldSpaceDistance=True)
         cmds.setAttr(f"{group}.translateY", 0)
+        transferTransformsToOPM(group)
 
     cmds.parent(innerGroup, outerGroup)
     cmds.parent(outerGroup, mainGroup)
@@ -1718,7 +2189,11 @@ def createFootBank(foot: str, rollControl: str, reverseFootJoints: tuple[str]):
     # NODES
     multi = cmds.shadingNode("multiplyDivide", asUtility=True, name=f"{foot}_bank_multi")
     cmds.connectAttr(f"{rollControl}.translateX", f"{multi}.input1X", force=True)
-    cmds.setAttr(f"{multi}.input2X", -5)
+
+    if limbSide == "L":
+        cmds.setAttr(f"{multi}.input2X", -5)
+    else:
+        cmds.setAttr(f"{multi}.input2X", 5)
 
     condition = cmds.shadingNode("condition", asUtility=True, name=f"{foot}_bank_condition")
     cmds.setAttr(f"{condition}.operation", 2)       # 2 = greater than
@@ -1736,7 +2211,8 @@ def createFootBank(foot: str, rollControl: str, reverseFootJoints: tuple[str]):
 def _______________BUILD_______________(): pass
 
 
-def buildLimbRig(globalScaleField: str,
+def buildLimbRig(limbType: str,
+                 globalScaleField: str,
                  controlSizeField: str,
                  limbStretchBox: str,
                  handBox: str = "",
@@ -1745,27 +2221,16 @@ def buildLimbRig(globalScaleField: str,
                  revFootBox: str = ""):
     """ Rig the limb. """
 
-    global globalScale
-    global controlSize
-    global limbStretch
-
-    global rigHand
-    global clavicleControl
-
-    global rigFoot
-    global reverseFoot
-
-    global rootJoint
-    global limbSide
-    global limb
-
-    # BUILD NAMES
+    # CREATE VARIABLES
     
     globalScale = cmds.floatField(globalScaleField, query=True, value=True)
     controlSize = cmds.floatField(controlSizeField, query=True, value=True) * globalScale
     limbStretch = cmds.checkBox(limbStretchBox, query=True, value=True)
-
     limbSide = cmds.ls(selection=True, type="joint")[0][0]
+    rigHand = None
+    clavicleControl = None
+    rigFoot = None
+    reverseFoot = None
 
     if limbType == "arm":
         rigHand = cmds.checkBox(handBox, query=True, value=True)
@@ -1781,65 +2246,99 @@ def buildLimbRig(globalScaleField: str,
     rootJoint = cmds.ls(selection=True, type="joint")[0]
     midJoint = cmds.listRelatives(rootJoint, type="joint")[0]
     endJoint = cmds.listRelatives(midJoint, type="joint")[0]
-
     jointChain = [rootJoint, midJoint, endJoint]
 
     # reverse foot names
     foot = f"{limbSide}_foot"
-
     heelJoint = f"{foot}_heel_REV_JNT"
     tipJoint = f"{foot}_tip_REV_JNT"
     ballJoint = f"{foot}_ball_REV_JNT"
     mainJoint = f"{foot}_REV_JNT"
+    reverseFootTuple = (foot, heelJoint, tipJoint, ballJoint, mainJoint)
 
-    reverseFootJoints = (heelJoint, tipJoint, ballJoint, mainJoint)
+    # hierarchy
+    rigGroup = "RIG_DO_NOT_TOUCH"
+    controlGroup = "controls"
+    wsLocator = "C_world_LOC"
+    IKFKgroup = f"{limb}_rig"
+    limbControlGroup = f"{limb}_controls"
+    handControlGroup = f"{limbSide}_hand_controls"
+    footControlGroup = f"{limbSide}_foot_controls"
+
+    # colour for overrides
+    if limbSide == "L":
+        colour = "red"
+    else:
+        colour = "green"
+
+    # other
+    IKFKswitch = f"{limb}_IKFK_switch"
+    FKcontrols = []
+    IKcontrols = []
+
 
     # BUILD LIMB RIG
-    createHierarchy()
-    createLimbFK(jointChain=jointChain)
-    createLimbIK(jointChain=jointChain)
-
-    attributes = createLimbIKFKswitch(jointChain=jointChain)
+    createHierarchy(rigHand, rigFoot, limbType, rigGroup, controlGroup, wsLocator, IKFKgroup,
+                    limbControlGroup, handControlGroup, footControlGroup)
+    createLimbFK(controlSize, limbType, IKFKgroup, limbControlGroup, FKcontrols, jointChain)
+    createLimbIK(globalScale, controlSize, limbSide, limbType, limb, wsLocator, IKFKgroup,
+                 limbControlGroup, IKcontrols, jointChain)
+    attributes = createLimbIKFKswitch(limb, IKFKswitch, IKFKgroup, jointChain)
 
     if limbStretch:
-        stretchAttributes = createStretch(limb=limb, jointChain=jointChain)
-        attributes.append(stretchAttributes[0])
-        attributes.append(stretchAttributes[1])
+        stretchAttributes = createStretch(limbType, limb, IKFKgroup, IKFKswitch, jointChain)
+        attributes += stretchAttributes
 
-    setDrawingOverrides(limbControlGroup)
+        volumeAttributes = createVolumePreservation(limb, IKFKswitch, jointChain)
+        attributes += volumeAttributes
+
+    createRollJoints(globalScale, limbSide, limbType, limb, rigGroup, jointChain)
+    setDrawingOverrides(limbControlGroup, colour)
 
 
     # CREATE HAND RIG
     if limbType == "arm" and rigHand:
-        fingerList = getFingers()
-        createExtremityFK(jointList=fingerList, jointChain=jointChain)
-        setDrawingOverrides(handControlGroup)
+        fingerList = getFingers(rootJoint)
+        controlList = createExtremityFK(controlSize, reverseFoot, limbSide, limbType, handControlGroup,
+                                        footControlGroup, FKcontrols, IKcontrols, jointChain,
+                                        fingerList)
+        setDrawingOverrides(handControlGroup, colour)
+        createExtremityControl(limbSide, limbType, IKFKgroup, controlList)
 
-        if clavicleControl:
-            createClavicle(jointChain=jointChain)
-
+    # CREATE CLAVICLE RIG
+    if limbType == "arm" and clavicleControl:
+        createClavicle(controlSize, limbControlGroup, FKcontrols, jointChain)
+    #     createAdvancedClavicle(controlSize, limbSide, IKFKgroup, limbControlGroup, IKcontrols,
+    #                            jointChain)
 
     # CREATE FOOT RIG
     if limbType == "leg" and rigFoot:
-        toeList = getToes()
-        createExtremityFK(jointList=toeList, jointChain=jointChain)
+        toeList = getToes(rootJoint)
+        controlList = createExtremityFK(controlSize, reverseFoot, limbSide, limbType, handControlGroup,
+                                        footControlGroup, FKcontrols, IKcontrols, jointChain,
+                                        toeList)
     
         if reverseFoot:
-            createFootIK(foot=foot, toeList=toeList, jointChain=jointChain, reverseFootJoints=reverseFootJoints)
-            footIKFKattribute = createFootIKFKswitch(toeList=toeList)
-            attributes.append(footIKFKattribute)
-            rollControl = createFootRoll(foot=foot, reverseFootJoints=reverseFootJoints)
-            createFootBank(foot=foot, rollControl=rollControl, reverseFootJoints=reverseFootJoints)
+            createFootIK(limb, jointChain, reverseFootTuple, toeList)
+            footIKFKattributes = createFootIKFKswitch(limb, IKFKswitch, toeList)
+            attributes += footIKFKattributes
+
+            rollControl = createFootRoll(globalScale, controlSize, limbSide, limb,
+                                         footControlGroup, IKcontrols, reverseFootTuple)
+            createFootBank(limbSide, limb, IKFKgroup, reverseFootTuple, rollControl)
 
             if limbStretch:
                 cmds.parent(f"{limb}_endPos_LOC", f"{foot}_REV_JNT")
 
-        setDrawingOverrides(footControlGroup)
+        createExtremityControl(limbSide, limbType, IKFKgroup, controlList)
+        setDrawingOverrides(footControlGroup, colour)
 
+    createProxyAttributes(attributes, FKcontrols + IKcontrols)
+    createIKFKvisibility(reverseFoot, limbType, limb, IKFKswitch, FKcontrols, IKcontrols)
     setDrawingOverrides(rigGroup, colour="pink")
 
-    createProxyAttributes(attributes=attributes)
-    createIKFKvisibility()
+    print("Successfully rigged!")
+    cmds.select(clear=True)
 
 
 
@@ -1850,14 +2349,10 @@ def buildArmRig(globalScaleField: str,
                 clavicleBox: str,
                 *args):
 
-    global limbType
     limbType = "arm"
     
-    buildLimbRig(globalScaleField=globalScaleField,
-                 controlSizeField=controlSizeField,
-                 limbStretchBox=limbStretchBox,
-                 handBox=handBox,
-                 clavicleBox=clavicleBox)
+    buildLimbRig(limbType, globalScaleField, controlSizeField, limbStretchBox,
+                 handBox=handBox, clavicleBox=clavicleBox)
 
 
 
@@ -1868,14 +2363,10 @@ def buildLegRig(globalScaleField: str,
                 revFootBox: str,
                 *args):
     
-    global limbType
     limbType = "leg"
     
-    buildLimbRig(globalScaleField=globalScaleField,
-                 controlSizeField=controlSizeField,
-                 limbStretchBox=limbStretchBox,
-                 footBox=footBox,
-                 revFootBox=revFootBox)
+    buildLimbRig(limbType, globalScaleField, controlSizeField, limbStretchBox,
+                 footBox=footBox, revFootBox=revFootBox)
 
 
 createUI(buildArmRig, buildLegRig)
